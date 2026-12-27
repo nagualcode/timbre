@@ -1,0 +1,6 @@
+target/
+*.DS_Store
+renders/
+__pycache__/
+# Third-party papers, code and recordings: studied, not redistributed.
+reference/

@@ -1,0 +1,20 @@
+// Written by tools/factory.sh; do not edit.
+static FILES: &[&[u8]] = &[
+    include_bytes!("../factory/Violin.timbre"),
+    include_bytes!("../factory/Cellos.timbre"),
+    include_bytes!("../factory/Contrabass.timbre"),
+    include_bytes!("../factory/Flute.timbre"),
+    include_bytes!("../factory/Oboe.timbre"),
+    include_bytes!("../factory/Clarinet.timbre"),
+    include_bytes!("../factory/Bassoon.timbre"),
+    include_bytes!("../factory/Trumpet.timbre"),
+    include_bytes!("../factory/Harmon Mute.timbre"),
+    include_bytes!("../factory/Trombone.timbre"),
+    include_bytes!("../factory/Horn.timbre"),
+    include_bytes!("../factory/Pipe Organ.timbre"),
+    include_bytes!("../factory/Upright Piano.timbre"),
+    include_bytes!("../factory/Harp.timbre"),
+    include_bytes!("../factory/Marimba.timbre"),
+    include_bytes!("../factory/Snare Roll.timbre"),
+    include_bytes!("../factory/Tambourine.timbre"),
+];

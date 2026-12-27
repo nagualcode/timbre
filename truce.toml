@@ -1,0 +1,21 @@
+[vendor]
+name = "Jardim Sonoro"
+id = "com.jardimsonoro"
+url = "https://github.com/nagualcode/timbre"
+au_manufacturer = "JdSn"
+
+[[plugin]]
+name = "Timbre"
+bundle_id = "timbre"
+crate = "timbre"
+category = "effect"
+description = """
+Play it a violin and it learns the violin. Then sing: what comes out is the \
+violin, on your notes, as loud as you are. It learns in seconds, inside the \
+plug-in, from anything it can hear.
+"""
+fourcc = "Tmbr"
+au3_subtype = "TmbX"
+au_tag = "Effects"
+vst3_subcategory = "Fx"
+au3_name = "Timbre (AUv3)"

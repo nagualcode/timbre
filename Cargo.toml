@@ -1,0 +1,77 @@
+[package]
+name = "timbre"
+version = "0.1.0"
+edition = "2024"
+description = "Timbre: an effect that learns the sound of one thing and gives it to another"
+authors = ["Jardim Sonoro", "nagualcode"]
+license = "MIT"
+repository = "https://github.com/nagualcode/timbre"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "timbre-standalone"
+path = "src/main.rs"
+required-features = ["standalone"]
+
+[[bin]]
+name = "timbre-render"
+path = "src/bin/render.rs"
+
+[features]
+default = ["clap", "vst3", "au"]
+clap = ["dep:truce-clap", "dep:clap-sys"]
+vst3 = ["dep:truce-vst3"]
+au = ["dep:truce-au"]
+standalone = ["dep:truce-standalone"]
+shell = ["truce/shell"]
+rt-paranoid = ["truce/rt-paranoid"]
+
+[dependencies]
+truce = { version = "=6.3.0" }
+truce-core = { version = "=6.3.0" }
+truce-egui = { version = "=6.3.0" }
+egui = { version = "0.34" }
+truce-clap = { version = "=6.3.0", optional = true }
+truce-vst3 = { version = "=6.3.0", optional = true }
+truce-au = { version = "=6.3.0", optional = true }
+truce-standalone = { version = "=6.3.0", features = ["gui"], optional = true }
+clap-sys = { version = "0.5", optional = true }
+rustfft = "6.4"
+crossbeam-queue = "0.3"
+hound = "3.5"
+symphonia = { version = "0.5.5", default-features = false, features = ["wav", "aiff", "pcm", "adpcm", "flac", "mp3", "ogg", "vorbis", "isomp4", "aac", "alac"] }
+
+# Files dropped on the window: see vendor/baseview-truce/JARDIM.md.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+baseview = { package = "baseview-truce", version = "0.1.1-truce.13" }
+
+# The system's own way of asking for a file. (On Linux: kdialog or zenity.)
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+rfd = { version = "0.15", default-features = false }
+pollster = "0.4"
+
+[dev-dependencies]
+truce-test = { version = "=6.3.0" }
+png = "0.18"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+# Release speed, with the checks of a debug build: `cargo test --profile checked`.
+[profile.checked]
+inherits = "release"
+overflow-checks = true
+debug-assertions = true
+
+[profile.shell]
+inherits = "release"
+
+[patch.crates-io]
+# Every plug-in in a host needs a layer class of its own, or its window can stay
+# blank: see vendor/raw-window-metal/README.md.
+raw-window-metal = { path = "vendor/raw-window-metal" }
+baseview-truce = { path = "vendor/baseview-truce" }
