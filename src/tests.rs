@@ -151,6 +151,26 @@ fn it_plays_what_is_sung() {
     }
 }
 
+/// A singer who is 35 cents sharp, with vibrato: the note is put right, the
+/// vibrato is left alone.
+#[test]
+fn snap_puts_notes_right() {
+    let x = voice(FS as f32, 2.0, |t| 220.0 * ((0.35 + 0.3 * (std::f32::consts::TAU * 5.5 * t).sin()) / 12.0).exp2());
+    for (snap, want) in [(0.0, 35.0), (1.0, 0.0)] {
+        let mut r = Rig::new(FS);
+        r.set(P::Octave, 3.0);
+        r.set(P::Snap, snap);
+        r.set(P::Life, 0.0);
+        let [y, _] = r.run(&x, &[], 256);
+        let l = heard(&y[30_000..]);
+        let cents: Vec<f32> = l.frames.iter().map(|f| 1200.0 * (f.oct - 220f32.log2())).collect();
+        let mean = cents.iter().sum::<f32>() / cents.len() as f32;
+        let sway = (cents.iter().map(|c| (c - mean).powi(2)).sum::<f32>() / cents.len() as f32).sqrt();
+        assert!((mean - want).abs() < 5.0, "{snap}: {mean} cents");
+        assert!((14.0..26.0).contains(&sway), "{snap}: vibrato of {sway} cents (21 was sung)");
+    }
+}
+
 /// With nothing of it in the mix the player comes out as he went in.
 #[test]
 fn dry_is_dry() {

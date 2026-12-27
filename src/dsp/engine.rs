@@ -243,7 +243,7 @@ impl Engine {
                 self.moved = self.home(s.shift);
             }
             if self.silence > 0.0 {
-                (self.centre, self.note) = (oct, (12.0 * oct).round() / 12.0);
+                (self.centre, self.note) = (oct, semitone(oct));
             }
             self.silence = 0.0;
             self.usual_oct += (oct - self.usual_oct) * toward(3.0);
@@ -253,11 +253,9 @@ impl Engine {
 
             // Which semitone is meant?
             self.centre += (oct - self.centre) * toward(if (oct - self.centre).abs() > 0.06 { 0.012 } else { 0.07 });
-            // A6 is 440 Hz: semitones counted from there.
-            let a = 440.0f32.log2();
-            let near = a + (12.0 * (self.centre - a)).round() / 12.0;
-            if (self.centre - self.note).abs() > 0.62 / 12.0 || (self.note - a).mul_add(12.0, 0.0).fract().abs() > 1e-3 {
-                self.note = near;
+            // (It takes more than half of one to leave it.)
+            if (self.centre - self.note).abs() > 0.62 / 12.0 {
+                self.note = semitone(self.centre);
             }
             self.oct = oct + s.snap * (self.note - self.centre) + self.moved;
             self.voiced += (1.0 - self.voiced) * toward(0.0025);
@@ -319,6 +317,12 @@ impl Engine {
                 .unwrap_or(0.0),
         }
     }
+}
+
+/// The nearest one, in octaves; A is 440 Hz.
+fn semitone(oct: f32) -> f32 {
+    let a = 440f32.log2();
+    a + (12.0 * (oct - a)).round() / 12.0
 }
 
 fn late(p: Pace, hop: usize) -> usize {
