@@ -99,6 +99,8 @@ struct Inner {
     heard: AtomicU32,
     rate: AtomicU32,
     tape: Tape,
+    /// It learns from a player, and not from a file.
+    live: AtomicBool,
     /// "That will do", and "never mind".
     enough: AtomicBool,
     stop: AtomicBool,
@@ -179,7 +181,11 @@ impl Inner {
         let samples = |secs: f32| (secs * rate) as usize;
         let (lead, trail) = (samples(LEAD as f32 / RATE), samples(TRAIL as f32 / RATE) + 64);
         while self.on() {
-            std::thread::park_timeout(Duration::from_millis(60));
+            // Behind? Then go on at once, but not in larger bites: how it
+            // judges must not depend on how fast this computer is.
+            if raw.len() < from + samples(BITE) + trail {
+                std::thread::park_timeout(Duration::from_millis(60));
+            }
             self.tape.read(&mut raw);
             let quiet = last.elapsed().as_secs_f32();
             let done = self.enough.load(Ordering::Relaxed) || quiet > STOPPED && lesson.sounding > LEAST;
@@ -189,7 +195,7 @@ impl Inner {
                 raw.drain(..cut);
                 from = from.saturating_sub(cut);
             }
-            let end = raw.len().saturating_sub(if done { 0 } else { trail });
+            let end = if done { raw.len() } else { raw.len().saturating_sub(trail).min(from + samples(BITE)) };
             if end.saturating_sub(from) < samples(BITE) && !done {
                 continue;
             }
@@ -308,6 +314,7 @@ impl Default for Pupil {
             heard: AtomicU32::new(0),
             rate: AtomicU32::new(RATE.to_bits()),
             tape: Tape::new(1 << 20),
+            live: AtomicBool::new(false),
             enough: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             now: Mutex::new(first),
@@ -338,6 +345,7 @@ impl Pupil {
         i.sketch(None);
         i.progress(0.0);
         i.heard.store(0, Ordering::Relaxed);
+        i.live.store(stage == Stage::Waiting, Ordering::Relaxed);
         i.stage(stage);
         let run = move || {
             // Whatever a strange file may do in there, the host goes on.
@@ -396,6 +404,12 @@ impl Pupil {
 
     pub fn stage(&self) -> Stage {
         Stage::from(self.inner.stage.load(Ordering::Acquire))
+    }
+    /// Is somebody teaching it just now, by playing? Until it has understood
+    /// everything he wants to hear himself, and not the sound of before.
+    pub fn taught(&self) -> bool {
+        let s = self.stage();
+        s.ears() || s == Stage::Thinking && self.inner.live.load(Ordering::Relaxed)
     }
     pub fn progress(&self) -> f32 {
         f32::from_bits(self.inner.progress.load(Ordering::Relaxed))
@@ -484,16 +498,15 @@ pub mod tests {
             .collect()
     }
 
-    fn feed(p: &Pupil, x: &[f32], mut until: impl FnMut() -> bool) -> usize {
+    fn feed(p: &Pupil, x: &[f32], mut until: impl FnMut() -> bool) {
         // Much faster than anybody plays, but never more than the tape holds.
-        for (i, c) in x.chunks(4096).enumerate() {
+        for c in x.chunks(4096) {
             p.hear(c.iter().copied());
             std::thread::sleep(Duration::from_millis(3));
             if until() {
-                return i * 4096;
+                return;
             }
         }
-        x.len()
     }
 
     #[test]
@@ -507,14 +520,14 @@ pub mod tests {
         feed(&p, &vec![0.0; (6.0 * fs) as usize], || false);
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(p.stage(), Stage::Waiting);
-        let used = feed(&p, &reed(fs, 60.0), || !p.stage().ears()) as f32 / fs;
+        feed(&p, &reed(fs, 60.0), || !p.stage().ears());
         let t = Instant::now();
         while p.stage().busy() && t.elapsed() < Duration::from_secs(60) {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert_eq!(p.learned(), 1, "{:?}", p.trouble());
-        assert!(used < 55.0, "it wanted all of it");
         let m = p.fetch().expect("a model for the audio thread");
+        assert!(m.heard > ENOUGH && m.heard < 0.9 * PLENTY, "content after {} s", m.heard);
         assert_eq!((m.name.as_str(), m.kind), ("reed", Kind::Notes));
         // Odd harmonics are there, even ones are not, and loud is brighter.
         let at = |force: f32| {

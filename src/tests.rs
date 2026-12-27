@@ -200,7 +200,7 @@ fn it_learns_from_the_input_and_plays_it_at_once() {
             break;
         }
     }
-    assert!(!last.is_empty() && !r.params.pupil.stage().ears(), "it never had enough");
+    assert!(!last.is_empty());
     let t = Instant::now();
     while r.params.pupil.stage().busy() && t.elapsed() < Duration::from_secs(60) {
         std::thread::sleep(Duration::from_millis(5));

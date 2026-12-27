@@ -102,7 +102,6 @@ impl TimbreParams {
     }
 
     pub fn settings(&self) -> Settings {
-        let stage = self.pupil.stage();
         Settings {
             pace: if self.pace.value() == 0 { Pace::Live } else { Pace::Studio },
             shift: match self.octave.value() {
@@ -123,7 +122,7 @@ impl TimbreParams {
             mix: self.mix.value(),
             gain: amp(self.volume.value()),
             // Whoever teaches wants to hear himself, not his pupil.
-            open: stage.ears() && self.source.value() == 0,
+            open: self.pupil.taught() && self.source.value() == 0,
         }
     }
 }
