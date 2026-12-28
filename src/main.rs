@@ -1,6 +1,6 @@
-//! Standalone application entry point for Timbre.
+//! Standalone application entry point for TonBau.
 
-use timbre::Plugin;
+use tonbau::Plugin;
 
 fn main() {
     truce_standalone::run::<Plugin>();

@@ -122,7 +122,7 @@ pub fn header(ui: &mut Ui, k: Look, r: Rect, ctx: &Ctx, memo: &mut Memo) {
         star(ui.painter(), pos2(left + sr, cy), 0.86 * sr, 0.2, &portrait(&now), CREAM);
         left += 2.0 * sr + 8.0 * k.s;
         if right - left > 330.0 {
-            left = text(ui.painter(), k, pos2(left, cy - 1.0), Align2::LEFT_CENTER, "timbre", k.bold(27.0), t.ink, 200.0).right();
+            left = text(ui.painter(), k, pos2(left, cy - 1.0), Align2::LEFT_CENTER, "TonBau", k.bold(27.0), t.ink, 200.0).right();
         }
         left += 12.0;
     }
@@ -223,7 +223,18 @@ pub fn browser(ui: &mut Ui, k: Look, below: Rect, ctx: &Ctx, memo: &mut Memo) {
                     let resp = ui.interact(b, ui.id().with(("sound", from + i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
                     let on = m.name == now.name;
                     let pt = ui.painter();
-                    slab(pt, b, 14.0 * s, if on { t.page } else if resp.hovered() { t.high } else { t.card });
+                    slab(
+                        pt,
+                        b,
+                        14.0 * s,
+                        if on {
+                            t.page
+                        } else if resp.hovered() {
+                            t.high
+                        } else {
+                            t.card
+                        },
+                    );
                     let (c, r) = (pos2(b.center().x, b.top() + 35.0 * s), 28.0 * s);
                     disc(pt, c, r, ground(m));
                     star(pt, c, 0.86 * r, 0.2, &portrait(m), CREAM);

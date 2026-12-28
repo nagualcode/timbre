@@ -1,15 +1,15 @@
 //! No host, no window: learns from some files, plays another through it.
 //!
-//!     timbre-render learn out.timbre [first=seconds] a.wav b.wav …
-//!     timbre-render play  a.timbre in.wav out.wav [key=value …]
-//!     timbre-render bench
-//!     timbre-render listen in.wav
-//!     timbre-render frames in.wav
+//!     tonbau-render learn out.tonbau [first=seconds] a.wav b.wav …
+//!     tonbau-render play  a.tonbau in.wav out.wav [key=value …]
+//!     tonbau-render bench
+//!     tonbau-render listen in.wav
+//!     tonbau-render frames in.wav
 
 use std::sync::Arc;
-use timbre::dsp::engine::{Engine, Pace, Settings, Shift};
-use timbre::learn::{fit, hear::*};
-use timbre::model::Model;
+use tonbau::dsp::engine::{Engine, Pace, Settings, Shift};
+use tonbau::learn::{fit, hear::*};
+use tonbau::model::Model;
 
 fn learn(out: &str, files: &[String]) {
     // `first=4`: only the first four seconds of every file.
@@ -18,13 +18,13 @@ fn learn(out: &str, files: &[String]) {
     let t = std::time::Instant::now();
     let mut secs = 0.0;
     for f in files.iter().filter(|f| !f.starts_with("first=")) {
-        let (mut x, fs) = timbre::file::load(f.as_ref()).unwrap_or_else(|e| panic!("{f}: {e}"));
+        let (mut x, fs) = tonbau::file::load(f.as_ref()).unwrap_or_else(|e| panic!("{f}: {e}"));
         if let Some(n) = first {
             let start = x.iter().position(|v| v.abs() > 0.003).unwrap_or(0).saturating_sub(2000);
             x.drain(..start);
             x.truncate((n * fs) as usize);
         }
-        let x = timbre::file::resample(&x, fs, RATE);
+        let x = tonbau::file::resample(&x, fs, RATE);
         secs += x.len() as f32 / RATE;
         h.hear(&x, 0, x.len(), &mut l, |_| true);
     }
@@ -33,12 +33,25 @@ fn learn(out: &str, files: &[String]) {
     m.name = std::path::Path::new(out).file_stem().unwrap().to_string_lossy().into_owned();
     let b = m.write();
     std::fs::write(out, &b).expect("write");
-    println!("{}: {:?}, {secs:.1} s of sound, {:.1} s of notes, heard in {heard:.2} s, learned in {:.2} s; {:.0} to {:.0} Hz, {:.0} to {:.0} dB; misses {:.2} dB by map, {:.2} dB with net; {} bytes", m.name, m.kind, l.voiced(), t.elapsed().as_secs_f32() - heard, m.low.exp2(), m.high.exp2(), m.soft, m.hard, m.miss_map, m.miss_net, b.len());
+    println!(
+        "{}: {:?}, {secs:.1} s of sound, {:.1} s of notes, heard in {heard:.2} s, learned in {:.2} s; {:.0} to {:.0} Hz, {:.0} to {:.0} dB; misses {:.2} dB by map, {:.2} dB with net; {} bytes",
+        m.name,
+        m.kind,
+        l.voiced(),
+        t.elapsed().as_secs_f32() - heard,
+        m.low.exp2(),
+        m.high.exp2(),
+        m.soft,
+        m.hard,
+        m.miss_map,
+        m.miss_net,
+        b.len()
+    );
 }
 
 fn play(model: &str, input: &str, output: &str, sets: &[String]) {
     let m = Model::read(&std::fs::read(model).expect("model")).expect("not a model");
-    let (x, fs) = timbre::file::load(input.as_ref()).expect("input");
+    let (x, fs) = tonbau::file::load(input.as_ref()).expect("input");
     let mut s = Settings { pace: Pace::Studio, ..Settings::default() };
     let mut chunk = 256;
     for a in sets {
@@ -87,14 +100,22 @@ fn play(model: &str, input: &str, output: &str, sets: &[String]) {
 
 /// Everything the pupil notices, moment by moment, for looking at elsewhere.
 fn frames(input: &str) {
-    let (x, fs) = timbre::file::load(input.as_ref()).expect("input");
+    let (x, fs) = tonbau::file::load(input.as_ref()).expect("input");
     let (mut l, mut h) = (Lesson::default(), Hearing::default());
-    let x = timbre::file::resample(&x, fs, RATE);
+    let x = tonbau::file::resample(&x, fs, RATE);
     h.hear(&x, 0, x.len(), &mut l, |_| true);
     if std::env::var("BRIEF").is_ok() {
         let mut p: Vec<f32> = l.frames.iter().map(|f| f.pure).collect();
         p.sort_unstable_by(f32::total_cmp);
-        println!("{input}: {:.1} s of notes in {:.1} s; pure {:.2} {:.2} {:.2}; tonal {:.2}", l.voiced(), l.sounding, p.get(p.len() / 10).unwrap_or(&0.0), p.get(p.len() / 2).unwrap_or(&0.0), p.get(p.len() * 9 / 10).unwrap_or(&0.0), l.colours.iter().map(|c| c.tonal).sum::<f32>() / l.colours.len().max(1) as f32);
+        println!(
+            "{input}: {:.1} s of notes in {:.1} s; pure {:.2} {:.2} {:.2}; tonal {:.2}",
+            l.voiced(),
+            l.sounding,
+            p.get(p.len() / 10).unwrap_or(&0.0),
+            p.get(p.len() / 2).unwrap_or(&0.0),
+            p.get(p.len() * 9 / 10).unwrap_or(&0.0),
+            l.colours.iter().map(|c| c.tonal).sum::<f32>() / l.colours.len().max(1) as f32
+        );
         return;
     }
     for f in &l.frames {
@@ -106,8 +127,8 @@ fn frames(input: &str) {
 
 /// LEARN, some twenty times faster than anybody plays.
 fn listen(input: &str) {
-    let (x, fs) = timbre::file::load(input.as_ref()).expect("input");
-    let p = timbre::learn::teacher::Pupil::default();
+    let (x, fs) = tonbau::file::load(input.as_ref()).expect("input");
+    let p = tonbau::learn::teacher::Pupil::default();
     p.rate(fs);
     p.listen("heard");
     let mut used = 0;
@@ -130,7 +151,19 @@ fn listen(input: &str) {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     let m = p.now();
-    println!("\n  done after {:.1} s of {:.1} s ({:.1} s of use), thought for {:.2} s: {:?} {:.0} to {:.0} Hz, misses {:.1} -> {:.1} dB {:?}", used as f32 / fs, x.len() as f32 / fs, m.heard, t.elapsed().as_secs_f32(), m.kind, m.low.exp2(), m.high.exp2(), m.miss_map, m.miss_net, p.trouble());
+    println!(
+        "\n  done after {:.1} s of {:.1} s ({:.1} s of use), thought for {:.2} s: {:?} {:.0} to {:.0} Hz, misses {:.1} -> {:.1} dB {:?}",
+        used as f32 / fs,
+        x.len() as f32 / fs,
+        m.heard,
+        t.elapsed().as_secs_f32(),
+        m.kind,
+        m.low.exp2(),
+        m.high.exp2(),
+        m.miss_map,
+        m.miss_net,
+        p.trouble()
+    );
 }
 
 /// Somebody who sings one long note, for as long as it takes to be sure; and
@@ -149,7 +182,7 @@ fn bench() {
         let least = (0..3)
             .map(|_| {
                 let mut e = Engine::new(f64::from(fs));
-                e.learn(timbre::library::factory()[0].clone());
+                e.learn(tonbau::library::factory()[0].clone());
                 let s = Settings { pace, ..Settings::default() };
                 let (mut l, mut r) = (x.clone(), x.clone());
                 let t = std::time::Instant::now();
@@ -176,7 +209,7 @@ fn main() {
         ["frames", i] => frames(i),
         ["listen", i] => listen(i),
         _ => {
-            eprintln!("timbre-render learn <out.timbre> [first=seconds] <file …> | play <a.timbre> <in> <out.wav> [key=value …] | listen <in> | frames <in> | bench");
+            eprintln!("tonbau-render learn <out.tonbau> [first=seconds] <file …> | play <a.tonbau> <in> <out.wav> [key=value …] | listen <in> | frames <in> | bench");
             std::process::exit(2);
         }
     }

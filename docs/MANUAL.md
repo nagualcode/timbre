@@ -1,10 +1,10 @@
-# Timbre, the manual
+# TonBau, the manual
 
 *Parrots have done this for a long time. They need longer, and they bite.*
 
 This is for whoever plays it. How it works, what was measured and what was not is in the [engineering record](CIRCUIT.md).
 
-![Timbre](screenshot.png)
+![TonBau](screenshot.png)
 
 ## What is it, exactly?
 
@@ -18,11 +18,11 @@ It learns on your computer, inside the plug-in, in a second or two. Nothing is s
 
 | System | What to do |
 |---|---|
-| macOS | Unzip and run `./install.sh`, or copy `Timbre.component`, `.vst3` and `.clap` into `~/Library/Audio/Plug-Ins/Components`, `/VST3` and `/CLAP`. The plug-ins are not notarised; the script takes care of that, and by hand it is `xattr -cr` on each of them |
-| Windows | Copy `Timbre.vst3` to `C:\Program Files\Common Files\VST3`, or `Timbre.clap` to `C:\Program Files\Common Files\CLAP` |
-| Linux | Copy `Timbre.vst3` to `~/.vst3`, or `Timbre.clap` to `~/.clap`. For the file button there must be `zenity` or `kdialog` |
+| macOS | Unzip and run `./install.sh`, or copy `TonBau.component`, `.vst3` and `.clap` into `~/Library/Audio/Plug-Ins/Components`, `/VST3` and `/CLAP`. The plug-ins are not notarised; the script takes care of that, and by hand it is `xattr -cr` on each of them |
+| Windows | Copy `TonBau.vst3` to `C:\Program Files\Common Files\VST3`, or `TonBau.clap` to `C:\Program Files\Common Files\CLAP` |
+| Linux | Copy `TonBau.vst3` to `~/.vst3`, or `TonBau.clap` to `~/.clap`. For the file button there must be `zenity` or `kdialog` |
 
-It is an audio effect: it goes on an audio track, not on a MIDI one. In Ableton Live: Plug-ins → Jardim Sonoro → Timbre.
+It is an audio effect: it goes on an audio track, not on a MIDI one. In Ableton Live: Plug-ins → Jardim Sonoro → TonBau.
 
 ## First lesson (in two minutes)
 
@@ -42,7 +42,7 @@ It is an audio effect: it goes on an audio track, not on a MIDI one. In Ableton 
 | A dry sound | It cannot tell a room from an instrument. Teach it a cathedral and you will sing one |
 | One note at a time | It follows one line. Chords teach it a colour, not an instrument |
 
-**From another track:** choose *sidechain* under the red button and send it the other track (in Live, the Sidechain box in the plug-in's title bar; in Logic, the Side Chain menu). You can go on singing meanwhile.
+**From another track:** record or route that track into this one and press LEARN. It learns from whatever goes through it.
 
 **From a file:** *load a file*, or drop one on the window (macOS and Windows). WAV, AIFF, FLAC, MP3, OGG, M4A, up to ten minutes; of long ones it hears excerpts from all over.
 

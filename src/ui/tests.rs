@@ -7,7 +7,7 @@ use egui::{Pos2, pos2};
 use truce::prelude::*;
 
 /// An editor context that writes into `params`, as a host would.
-pub fn live(params: &Arc<TimbreParams>) -> Ctx {
+pub fn live(params: &Arc<TonBauParams>) -> Ctx {
     let (a, b, c, d) = (params.clone(), params.clone(), params.clone(), params.clone());
     PluginContext::from_closures(
         truce_core::editor::ClosureBridge {
@@ -39,7 +39,7 @@ pub fn cut_off(s: &str) {
 
 /// One editor, one hand.
 struct Hand {
-    params: Arc<TimbreParams>,
+    params: Arc<TonBauParams>,
     ctx: Ctx,
     egui: egui::Context,
     size: (f32, f32),
@@ -48,7 +48,7 @@ struct Hand {
 
 impl Hand {
     fn new(size: (f32, f32)) -> Self {
-        let params = Arc::new(TimbreParams::new());
+        let params = Arc::new(TonBauParams::new());
         let ctx = live(&params);
         let mut h = Self { params, ctx, egui: egui::Context::default(), size, time: 0.0 };
         h.frame(vec![]);
@@ -62,7 +62,7 @@ impl Hand {
         let input = egui::RawInput { screen_rect: Some(screen), events, focused: true, time: Some(self.time), ..Default::default() };
         let ctx = &self.ctx;
         let _ = self.egui.run_ui(input, |ui| {
-            timbre_ui(ui, ctx);
+            tonbau_ui(ui, ctx);
         });
     }
 
@@ -131,7 +131,7 @@ fn a_press_and_it_listens_another_and_it_does_not() {
 #[test]
 fn it_is_proud_for_a_while() {
     let mut h = Hand::new((1080.0, 640.0));
-    let proud = |h: &Hand| h.egui.data(|d| d.get_temp::<Arc<Mutex<Memo>>>(egui::Id::new("timbre-memo"))).unwrap().lock().unwrap().proud > 0.0;
+    let proud = |h: &Hand| h.egui.data(|d| d.get_temp::<Arc<Mutex<Memo>>>(egui::Id::new("tonbau-memo"))).unwrap().lock().unwrap().proud > 0.0;
     h.params.pupil.listen("x");
     let fs = 48_000.0;
     h.params.pupil.rate(fs);
@@ -198,7 +198,7 @@ fn every_word_is_written_out() {
 fn a_drop_is_read() {
     let mut h = Hand::new((1080.0, 640.0));
     h.frame(vec![egui::Event::Text(baseview::drops::OVER.into())]);
-    assert!(h.egui.data(|d| d.get_temp::<Arc<Mutex<Memo>>>(egui::Id::new("timbre-memo"))).unwrap().lock().unwrap().over);
+    assert!(h.egui.data(|d| d.get_temp::<Arc<Mutex<Memo>>>(egui::Id::new("tonbau-memo"))).unwrap().lock().unwrap().over);
     h.frame(vec![egui::Event::Text(baseview::drops::LEFT.into())]);
     // Nothing waits there: nothing happens.
     h.frame(vec![egui::Event::Text(baseview::drops::DROPPED.into())]);
@@ -230,18 +230,18 @@ fn lettering_can_be_read() {
 }
 
 /// Lets `params` look as if somebody were singing.
-fn sing(params: &TimbreParams, oct: f32, force: f32) {
+fn sing(params: &TonBauParams, oct: f32, force: f32) {
     let m = params.pupil.now();
     let mut y = [0.0; crate::model::OUT];
     m.look(oct, force, &[0.0; 3], 1.0, &mut y);
     let u = &params.ui;
-    for (a, v) in [(&u.oct, oct), (&u.voiced, 1.0), (&u.force, force), (&u.loud, -18.0), (&u.peak[0], 0.4), (&u.peak[2], 0.4)] {
+    for (a, v) in [(&u.oct, oct), (&u.voiced, 1.0), (&u.force, force), (&u.loud, -18.0), (&u.peak[0], 0.4), (&u.peak[1], 0.4)] {
         store_f32(a, v);
     }
     u.sound.iter().zip(y).for_each(|(a, v)| store_f32(a, v));
 }
 
-fn picture(params: &Arc<TimbreParams>, (w, h): (u32, u32), path: &str) {
+fn picture(params: &Arc<TonBauParams>, (w, h): (u32, u32), path: &str) {
     let mut e = editor(params.clone());
     e.set_size(w, h);
     let (px, pw, ph) = e.screenshot(params.clone()).expect("a graphics card, or something that passes for one");
@@ -257,7 +257,7 @@ fn picture(params: &Arc<TimbreParams>, (w, h): (u32, u32), path: &str) {
 #[test]
 #[ignore = "takes pictures"]
 fn screenshots() {
-    let params = Arc::new(TimbreParams::new());
+    let params = Arc::new(TonBauParams::new());
     sing(&params, 9.1, 0.72);
     picture(&params, (WINDOW_W, WINDOW_H), "docs/screenshot.png");
     params.night.store(true);
@@ -266,7 +266,7 @@ fn screenshots() {
     picture(&params, (WINDOW_W, WINDOW_H), "target/sizes/night.png");
     params.night.store(false);
     // Half way through a lesson.
-    let half = Arc::new(TimbreParams::new());
+    let half = Arc::new(TonBauParams::new());
     half.pupil.listen("x");
     let fs = 48_000.0;
     half.pupil.rate(fs);
@@ -291,7 +291,7 @@ fn screenshots() {
 #[test]
 #[ignore = "takes pictures"]
 fn screenshot_sizes() {
-    let params = Arc::new(TimbreParams::new());
+    let params = Arc::new(TonBauParams::new());
     sing(&params, 9.4, 0.8);
     for (w, h) in plan::tests::SIZES {
         picture(&params, (w as u32, h as u32), &format!("target/sizes/{w}x{h}.png"));

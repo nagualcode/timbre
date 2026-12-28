@@ -22,7 +22,7 @@ pub mod shelf;
 pub mod stage;
 pub mod teach;
 
-use crate::params::{TimbreParams, load_f32, take_f32};
+use crate::params::{TonBauParams, load_f32, take_f32};
 use egui::{Align2, Color32, CornerRadius, Rect, Ui, vec2};
 use paint::*;
 use std::sync::{Arc, Mutex};
@@ -36,9 +36,9 @@ pub const MIN_H: u32 = if cfg!(target_os = "ios") { 320 } else { 380 };
 pub const MAX_W: u32 = 2800;
 pub const MAX_H: u32 = 1900;
 
-pub type Ctx = PluginContext<TimbreParams>;
+pub type Ctx = PluginContext<TonBauParams>;
 
-pub fn editor(params: Arc<TimbreParams>) -> Box<dyn Editor> {
+pub fn editor(params: Arc<TonBauParams>) -> Box<dyn Editor> {
     let mut v = egui::Visuals::light();
     v.panel_fill = DAY.page;
     v.window_fill = DAY.page;
@@ -48,18 +48,18 @@ pub fn editor(params: Arc<TimbreParams>) -> Box<dyn Editor> {
 /// The editor as the framework keeps it: from one opening of the window to
 /// the next.
 pub struct Window {
-    params: Arc<TimbreParams>,
+    params: Arc<TonBauParams>,
     clock: clock::Clock,
     open: bool,
 }
 
 impl Window {
-    pub fn new(params: Arc<TimbreParams>) -> Self {
+    pub fn new(params: Arc<TonBauParams>) -> Self {
         Self { params, clock: clock::Clock::default(), open: false }
     }
 }
 
-impl EditorUi<TimbreParams> for Window {
+impl EditorUi<TonBauParams> for Window {
     fn opened(&mut self, _: &Ctx) {
         // Another window: the clock of the last one is of no use to it.
         self.clock.stop();
@@ -67,7 +67,7 @@ impl EditorUi<TimbreParams> for Window {
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &Ctx) {
-        let moves = timbre_ui(ui, ctx);
+        let moves = tonbau_ui(ui, ctx);
         // (Pictures are taken without a window.)
         if self.open {
             self.clock.painted(ui.ctx(), &self.params, moves);
@@ -78,8 +78,8 @@ impl EditorUi<TimbreParams> for Window {
 /// What the editor remembers from one frame to the next.
 #[derive(Default)]
 pub struct Memo {
-    /// Peaks as shown: input, sidechain, output.
-    pub peak: [f32; 3],
+    /// Peaks as shown: input, output.
+    pub peak: [f32; 2],
     /// The flower, following the player with a little weight.
     pub flower: stage::Flower,
     /// Somebody is holding a file over the window.
@@ -92,7 +92,7 @@ pub struct Memo {
 }
 
 pub fn memo(ui: &Ui) -> Arc<Mutex<Memo>> {
-    let id = egui::Id::new("timbre-memo");
+    let id = egui::Id::new("tonbau-memo");
     ui.ctx().data(|d| d.get_temp::<Arc<Mutex<Memo>>>(id)).unwrap_or_else(|| {
         let m: Arc<Mutex<Memo>> = Arc::default();
         ui.ctx().data_mut(|d| d.insert_temp(id, m.clone()));
@@ -127,7 +127,7 @@ fn drops(ui: &Ui, ctx: &Ctx, memo: &mut Memo) {
 }
 
 /// One frame. Returns whether anything in it moves by itself.
-pub fn timbre_ui(ui: &mut Ui, ctx: &Ctx) -> bool {
+pub fn tonbau_ui(ui: &mut Ui, ctx: &Ctx) -> bool {
     let win = ui.max_rect();
     let params = ctx.params();
     let t = if params.night.load() { &NIGHT } else { &DAY };

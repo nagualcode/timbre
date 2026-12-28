@@ -153,7 +153,26 @@ impl Default for Model {
             }
             cell[NODES..].fill(-90.0);
         }
-        Self { name: String::new(), kind: Kind::Notes, low: 6.8, high: 9.8, mid: 8.3, soft: -45.0, hard: -15.0, usual: 0.7, map, body: vec![0.0; BODY], net: None, life: [0.0; NODES], phase: [0.0; PHASES], breath: [-50.0; BANDS], cover: [0.0; PITCHES * FORCES], heard: 0.0, miss_map: 0.0, miss_net: 0.0 }
+        Self {
+            name: String::new(),
+            kind: Kind::Notes,
+            low: 6.8,
+            high: 9.8,
+            mid: 8.3,
+            soft: -45.0,
+            hard: -15.0,
+            usual: 0.7,
+            map,
+            body: vec![0.0; BODY],
+            net: None,
+            life: [0.0; NODES],
+            phase: [0.0; PHASES],
+            breath: [-50.0; BANDS],
+            cover: [0.0; PITCHES * FORCES],
+            heard: 0.0,
+            miss_map: 0.0,
+            miss_net: 0.0,
+        }
     }
 }
 
@@ -280,7 +299,7 @@ impl Model {
     }
 }
 
-const MAGIC: &[u8; 4] = b"TMBR";
+const MAGIC: &[u8; 4] = b"TNBU";
 
 struct Reader<'a>(&'a [u8]);
 

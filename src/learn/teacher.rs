@@ -366,7 +366,7 @@ impl Pupil {
     /// Listens to the player from now on.
     pub fn listen(&self, name: &str) {
         let name = name.to_owned();
-        self.start("timbre-pupil", Stage::Waiting, move |i| i.listen(&name));
+        self.start("tonbau-pupil", Stage::Waiting, move |i| i.listen(&name));
     }
 
     /// "That will do": learns from what it has.
@@ -375,7 +375,7 @@ impl Pupil {
     }
 
     pub fn read(&self, path: PathBuf) {
-        self.start("timbre-reader", Stage::Reading, move |i| i.read(&path));
+        self.start("tonbau-reader", Stage::Reading, move |i| i.read(&path));
     }
 
     /// Never mind. Returns once the thread is gone.
@@ -586,7 +586,7 @@ pub mod tests {
 
     #[test]
     fn whatever_the_file_it_learns_something_or_says_why() {
-        let dir = std::env::temp_dir().join(format!("timbre-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tonbau-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut rng = crate::dsp::quick::Rng::new(9);
         let fs = 32_000.0;
@@ -629,4 +629,3 @@ pub mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
-

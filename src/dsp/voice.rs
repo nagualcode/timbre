@@ -240,7 +240,21 @@ impl Hiss {
             })
             .collect();
         let c = Curve::default();
-        Self { fs, fft, window: (0..n).map(|i| (std::f32::consts::PI * (i as f32 + 0.5) / n as f32).sin()).collect(), spectrum: vec![Complex32::default(); n], scratch, sound: vec![Complex32::default(); n], at: 0, hop, lines, gain: 0.0, dice: Rng::new(2), idle: true, curve: std::array::from_fn(|i| band_width(i) * c.at(BAND_AT[i].log2())) }
+        Self {
+            fs,
+            fft,
+            window: (0..n).map(|i| (std::f32::consts::PI * (i as f32 + 0.5) / n as f32).sin()).collect(),
+            spectrum: vec![Complex32::default(); n],
+            scratch,
+            sound: vec![Complex32::default(); n],
+            at: 0,
+            hop,
+            lines,
+            gain: 0.0,
+            dice: Rng::new(2),
+            idle: true,
+            curve: std::array::from_fn(|i| band_width(i) * c.at(BAND_AT[i].log2())),
+        }
     }
 
     fn clear(&mut self) {

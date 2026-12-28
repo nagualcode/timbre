@@ -1,8 +1,8 @@
 [package]
-name = "timbre"
-version = "0.1.0"
+name = "tonbau"
+version = "0.2.0"
 edition = "2024"
-description = "Timbre: an effect that learns the sound of one thing and gives it to another"
+description = "TonBau: an effect that learns the sound of one thing and gives it to another"
 authors = ["Jardim Sonoro", "nagualcode"]
 license = "MIT"
 repository = "https://github.com/nagualcode/timbre"
@@ -11,12 +11,12 @@ repository = "https://github.com/nagualcode/timbre"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [[bin]]
-name = "timbre-standalone"
+name = "tonbau-standalone"
 path = "src/main.rs"
 required-features = ["standalone"]
 
 [[bin]]
-name = "timbre-render"
+name = "tonbau-render"
 path = "src/bin/render.rs"
 
 [features]

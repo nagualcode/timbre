@@ -8,7 +8,7 @@ use std::sync::{Arc, OnceLock};
 include!("factory_files.rs");
 
 /// What a file of ours is called at the end.
-pub const EXT: &str = "timbre";
+pub const EXT: &str = "tonbau";
 
 pub fn factory() -> &'static [Arc<Model>] {
     static LIST: OnceLock<Vec<Arc<Model>>> = OnceLock::new();
@@ -19,11 +19,11 @@ pub fn factory() -> &'static [Arc<Model>] {
 pub fn folder() -> Option<PathBuf> {
     let home = std::env::var_os(if cfg!(windows) { "APPDATA" } else { "HOME" }).map(PathBuf::from).filter(|p| p.is_absolute())?;
     Some(if cfg!(target_os = "macos") {
-        home.join("Library/Audio/Presets/Jardim Sonoro/Timbre")
+        home.join("Library/Audio/Presets/Jardim Sonoro/TonBau")
     } else if cfg!(windows) {
-        home.join("Jardim Sonoro/Timbre")
+        home.join("Jardim Sonoro/TonBau")
     } else {
-        home.join(".local/share/Jardim Sonoro/Timbre")
+        home.join(".local/share/Jardim Sonoro/TonBau")
     })
 }
 
@@ -70,11 +70,11 @@ mod tests {
 
     #[test]
     fn what_is_saved_comes_back() {
-        let dir = std::env::temp_dir().join(format!("timbre-lib-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tonbau-lib-{}", std::process::id()));
         let m = Model { name: "../../A: \"Name\"?".into(), ..Model::default() };
         let path = save(&dir, &m).expect("saved");
         assert_eq!(path.parent(), Some(dir.as_path()), "{path:?} is somewhere else");
-        std::fs::write(dir.join("junk.timbre"), [0xFF, 0xFE, 0]).expect("junk");
+        std::fs::write(dir.join("junk.tonbau"), [0xFF, 0xFE, 0]).expect("junk");
         let all = yours(&dir);
         assert_eq!(all.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), [m.name.as_str()]);
         std::fs::remove_dir_all(&dir).expect("tidy");

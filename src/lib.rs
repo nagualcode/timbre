@@ -1,4 +1,4 @@
-//! Timbre: an effect that learns the sound of one thing and gives it to
+//! TonBau: an effect that learns the sound of one thing and gives it to
 //! another. Play it a violin, then sing: what comes out is the violin.
 //!
 //! What is heard is taken apart into pitch, loudness, harmonics and noise.
@@ -19,39 +19,37 @@ pub mod params;
 pub mod ui;
 
 use dsp::engine::Engine;
-use params::{TimbreParams, raise_f32};
+use params::{TonBauParams, raise_f32};
 use std::sync::Arc;
 use truce::prelude::*;
 use truce_core::bus::{BusLayout, ChannelConfig};
 
 const MAX_CHUNK: usize = 512;
 
-pub struct TimbreState {
+pub struct TonBauState {
     engine: Option<Engine>,
     left: Vec<f32>,
     right: Vec<f32>,
 }
 
-impl Default for TimbreState {
+impl Default for TonBauState {
     fn default() -> Self {
         Self { engine: None, left: vec![0.0; MAX_CHUNK], right: vec![0.0; MAX_CHUNK] }
     }
 }
 
-pub struct Timbre;
+pub struct TonBau;
 
 fn peak(x: &[f32]) -> f32 {
     x.iter().fold(0.0, |m: f32, v| m.max(v.abs()))
 }
 
-impl PluginLogic for Timbre {
-    type Params = TimbreParams;
-    type DspState = TimbreState;
+impl PluginLogic for TonBau {
+    type Params = TonBauParams;
+    type DspState = TonBauState;
 
-    /// The sidechain is for learning from another track. (All layouts have
-    /// the same one: an Audio Unit cannot change it.)
     fn bus_layouts() -> Vec<BusLayout> {
-        [ChannelConfig::Stereo, ChannelConfig::Mono].map(|c| BusLayout::new().with_input("Main", c).with_sidechain_input("Teacher", ChannelConfig::Stereo).with_output("Main", c)).into()
+        [ChannelConfig::Stereo, ChannelConfig::Mono].map(|c| BusLayout::new().with_input("Main", c).with_output("Main", c)).into()
     }
 
     fn reset(state: &mut Self::DspState, params: &Self::Params, config: &AudioConfig) {
@@ -88,19 +86,11 @@ impl PluginLogic for Timbre {
             params.pupil.give_back(engine.learn(m));
         }
         let settings = params.settings();
-        // The main bus is as wide as the output; what comes after it is the
-        // sidechain.
-        let main = outs.min(2);
-        let side = (ins > main).then(|| (main, (main + 1).min(ins - 1)));
+        // The second channel, where there is one.
+        let second = ins.min(2).saturating_sub(1);
         let ui = &params.ui;
-        if let Some((a, b)) = side {
-            raise_f32(&ui.peak[1], peak(buffer.input(a)).max(peak(buffer.input(b))));
-        }
-        if params.pupil.stage().ears() {
-            let from = if params.source.value() == 0 { Some((0, (main - 1).min(ins.saturating_sub(1)))) } else { side };
-            if let Some((a, b)) = from.filter(|_| ins > 0) {
-                params.pupil.hear(buffer.input(a).iter().zip(buffer.input(b)).map(|(a, b)| 0.5 * (a + b)));
-            }
+        if ins > 0 && params.pupil.stage().ears() {
+            params.pupil.hear(buffer.input(0).iter().zip(buffer.input(second)).map(|(a, b)| 0.5 * (a + b)));
         }
         let mut done = 0;
         while done < n {
@@ -112,11 +102,11 @@ impl PluginLogic for Timbre {
                 right.fill(0.0);
             } else {
                 left.copy_from_slice(&buffer.input(0)[done..end]);
-                right.copy_from_slice(&buffer.input((main - 1).min(ins - 1))[done..end]);
+                right.copy_from_slice(&buffer.input(second)[done..end]);
             }
             raise_f32(&ui.peak[0], peak(left).max(peak(right)));
             engine.process(&settings, left, right);
-            raise_f32(&ui.peak[2], peak(left).max(peak(right)));
+            raise_f32(&ui.peak[1], peak(left).max(peak(right)));
             if outs >= 2 {
                 buffer.output(0)[done..end].copy_from_slice(left);
                 buffer.output(1)[done..end].copy_from_slice(right);
@@ -135,8 +125,8 @@ impl PluginLogic for Timbre {
 }
 
 truce::plugin! {
-    logic: Timbre,
-    params: TimbreParams,
+    logic: TonBau,
+    params: TonBauParams,
 }
 
 // Makes the allocation gate real under `--features rt-paranoid`; expands to

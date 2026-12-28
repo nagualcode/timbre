@@ -63,17 +63,17 @@ jobs:
           - name: macOS (Apple Silicon and Intel)
             os: macos-15
             slug: macOS-universal
-            standalone_bin: timbre-standalone
+            standalone_bin: tonbau-standalone
           - name: Windows (x86_64)
             os: windows-2022
             slug: Windows-x86_64
             formats: "--clap --vst3"
-            standalone_bin: timbre-standalone.exe
+            standalone_bin: tonbau-standalone.exe
           - name: Linux (x86_64)
             os: ubuntu-22.04
             slug: Linux-x86_64
             formats: "--clap --vst3"
-            standalone_bin: timbre-standalone
+            standalone_bin: tonbau-standalone
 
     steps:
       - uses: actions/checkout@v7
@@ -120,8 +120,8 @@ jobs:
       - name: How fast (printed, not enforced)
         shell: bash
         run: |
-          cargo build --release --no-default-features --locked --bin timbre-render
-          target/release/timbre-render bench | tee speed.txt
+          cargo build --release --no-default-features --locked --bin tonbau-render
+          target/release/tonbau-render bench | tee speed.txt
           text="$(cat speed.txt)"; nl='%0A'
           echo "::notice title=Speed on ${{ matrix.name }}::${text//$'\n'/$nl}"
 
@@ -146,10 +146,10 @@ jobs:
           cargo truce package --formats clap,vst3,au2 --user --no-notarize --target-cpu baseline 2>&1 | tee "$RUNNER_TEMP/log.txt"
           mkdir -p target/bundles
           for f in clap vst3 component; do
-            made="$(find target/package/macos -maxdepth 3 -type d -name "Timbre.$f" | head -1)"
-            rm -rf "target/bundles/Timbre.$f"
-            ditto "$made" "target/bundles/Timbre.$f"
-            lipo "target/bundles/Timbre.$f/Contents/MacOS/Timbre" -verify_arch arm64 x86_64
+            made="$(find target/package/macos -maxdepth 3 -type d -name "TonBau.$f" | head -1)"
+            rm -rf "target/bundles/TonBau.$f"
+            ditto "$made" "target/bundles/TonBau.$f"
+            lipo "target/bundles/TonBau.$f/Contents/MacOS/TonBau" -verify_arch arm64 x86_64
           done
 
       - name: Give the bundles their version
@@ -163,16 +163,16 @@ jobs:
           # higher: so it grows with ours, from there.
           IFS=. read -r major minor patch <<< "$VERSION"
           for b in component vst3 clap; do
-            plist="target/bundles/Timbre.$b/Contents/Info.plist"
+            plist="target/bundles/TonBau.$b/Contents/Info.plist"
             plutil -replace CFBundleVersion -string "$VERSION" "$plist"
             plutil -replace CFBundleShortVersionString -string "$VERSION" "$plist"
           done
-          plutil -replace AudioComponents.0.version -integer $(( (major + 1) * 65536 + minor * 256 + patch )) "target/bundles/Timbre.component/Contents/Info.plist"
+          plutil -replace AudioComponents.0.version -integer $(( (major + 1) * 65536 + minor * 256 + patch )) "target/bundles/TonBau.component/Contents/Info.plist"
           for b in component vst3 clap; do
-            codesign --force --sign - "target/bundles/Timbre.$b"
-            codesign --verify --strict "target/bundles/Timbre.$b"
+            codesign --force --sign - "target/bundles/TonBau.$b"
+            codesign --verify --strict "target/bundles/TonBau.$b"
           done
-          plutil -p "target/bundles/Timbre.component/Contents/Info.plist"
+          plutil -p "target/bundles/TonBau.component/Contents/Info.plist"
 
       # What a host will do to it before anybody plays a note.
       - name: Validate the VST3
@@ -188,15 +188,15 @@ jobs:
               curl -fsSL -o pv.zip "$PLUGINVAL/pluginval_Linux.zip"
               unzip -oq pv.zip
               sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers
-              xvfb-run -a -s "-screen 0 1400x1000x24" ./pluginval $how "../target/bundles/Timbre.vst3" 2>&1 | tee "$RUNNER_TEMP/log.txt" ;;
+              xvfb-run -a -s "-screen 0 1400x1000x24" ./pluginval $how "../target/bundles/TonBau.vst3" 2>&1 | tee "$RUNNER_TEMP/log.txt" ;;
             macOS)
               curl -fsSL -o pv.zip "$PLUGINVAL/pluginval_macOS.zip"
               unzip -oq pv.zip
-              pluginval.app/Contents/MacOS/pluginval $how "$PWD/../target/bundles/Timbre.vst3" 2>&1 | tee "$RUNNER_TEMP/log.txt" ;;
+              pluginval.app/Contents/MacOS/pluginval $how "$PWD/../target/bundles/TonBau.vst3" 2>&1 | tee "$RUNNER_TEMP/log.txt" ;;
             Windows)
               curl -fsSL -o pv.zip "$PLUGINVAL/pluginval_Windows.zip"
               7z x -y pv.zip > /dev/null
-              ./pluginval.exe $how "$(cygpath -w "$PWD/../target/bundles/Timbre.vst3")" 2>&1 | tee "$RUNNER_TEMP/log.txt" ;;
+              ./pluginval.exe $how "$(cygpath -w "$PWD/../target/bundles/TonBau.vst3")" 2>&1 | tee "$RUNNER_TEMP/log.txt" ;;
           esac
 
       - name: Validate the CLAP
@@ -210,17 +210,17 @@ jobs:
             macOS) curl -fsSL "$from-macos-universal.tar.gz" | tar xz ;;
             Windows) curl -fsSL -o cv.zip "$from-windows.zip"; 7z x -y cv.zip > /dev/null ;;
           esac
-          "$(find . -name 'clap-validator*' -type f | head -1)" validate "../../target/bundles/Timbre.clap" 2>&1 | tee "$RUNNER_TEMP/log.txt"
+          "$(find . -name 'clap-validator*' -type f | head -1)" validate "../../target/bundles/TonBau.clap" 2>&1 | tee "$RUNNER_TEMP/log.txt"
 
       - name: Validate the Audio Unit
         if: runner.os == 'macOS'
         run: |
           set -euo pipefail
           mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
-          cp -R "target/bundles/Timbre.component" "$HOME/Library/Audio/Plug-Ins/Components/"
+          cp -R "target/bundles/TonBau.component" "$HOME/Library/Audio/Plug-Ins/Components/"
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
-          auval -strict -v aufx Tmbr JdSn 2>&1 | tee "$RUNNER_TEMP/log.txt"
+          auval -strict -v aufx TnBu JdSn 2>&1 | tee "$RUNNER_TEMP/log.txt"
 
       - name: Build standalone application
         if: runner.os != 'macOS'
@@ -228,7 +228,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: fat
           CARGO_PROFILE_RELEASE_STRIP: symbols
         shell: bash
-        run: cargo build --release --locked --no-default-features --features standalone --bin timbre-standalone 2>&1 | tee "$RUNNER_TEMP/log.txt"
+        run: cargo build --release --locked --no-default-features --features standalone --bin tonbau-standalone 2>&1 | tee "$RUNNER_TEMP/log.txt"
 
       - name: Build standalone application (macOS)
         if: runner.os == 'macOS'
@@ -238,11 +238,11 @@ jobs:
         run: |
           set -euo pipefail
           for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --locked --no-default-features --features standalone --bin timbre-standalone --target $t 2>&1 | tee "$RUNNER_TEMP/log.txt"
+            cargo build --release --locked --no-default-features --features standalone --bin tonbau-standalone --target $t 2>&1 | tee "$RUNNER_TEMP/log.txt"
           done
           mkdir -p target/release
-          lipo -create -output target/release/timbre-standalone target/*-apple-darwin/release/timbre-standalone
-          codesign --force --sign - target/release/timbre-standalone
+          lipo -create -output target/release/tonbau-standalone target/*-apple-darwin/release/tonbau-standalone
+          codesign --force --sign - target/release/tonbau-standalone
 
       - name: Stage release payload
         shell: bash
@@ -252,13 +252,13 @@ jobs:
           STANDALONE_BIN: ${{ matrix.standalone_bin }}
         run: |
           set -euo pipefail
-          stage="dist/Timbre-${SLUG}-v${VERSION}"
+          stage="dist/TonBau-${SLUG}-v${VERSION}"
           rm -rf dist
           mkdir -p "$stage"
 
           shopt -s nullglob
           found=0
-          for bundle in "target/bundles/Timbre.vst3" "target/bundles/Timbre.clap" "target/bundles/Timbre.component"; do
+          for bundle in "target/bundles/TonBau.vst3" "target/bundles/TonBau.clap" "target/bundles/TonBau.component"; do
             if [ -e "$bundle" ]; then
               cp -R "$bundle" "$stage/"
               found=1
@@ -276,7 +276,7 @@ jobs:
           mkdir -p "$stage/docs"
           cp docs/*.md docs/*.png "$stage/docs/"
           mkdir -p "$stage/assets"
-          cp assets/timbre-lettering-OFL.txt "$stage/assets/"
+          cp assets/tonbau-lettering-OFL.txt "$stage/assets/"
           if [ "${RUNNER_OS}" = "macOS" ]; then
             cp install.sh uninstall.sh "$stage/"
             chmod +x "$stage/install.sh" "$stage/uninstall.sh"
@@ -295,8 +295,8 @@ jobs:
           set -euo pipefail
           # ditto preserves bundle structure, symlinks and extended attributes
           ditto -c -k --sequesterRsrc --keepParent \
-            "dist/Timbre-${SLUG}-v${VERSION}" \
-            "dist/Timbre-${SLUG}-v${VERSION}.zip"
+            "dist/TonBau-${SLUG}-v${VERSION}" \
+            "dist/TonBau-${SLUG}-v${VERSION}.zip"
 
       - name: Archive (Linux)
         if: runner.os == 'Linux'
@@ -305,8 +305,8 @@ jobs:
           SLUG: ${{ matrix.slug }}
         run: |
           set -euo pipefail
-          tar -czf "dist/Timbre-${SLUG}-v${VERSION}.tar.gz" \
-            -C dist "Timbre-${SLUG}-v${VERSION}"
+          tar -czf "dist/TonBau-${SLUG}-v${VERSION}.tar.gz" \
+            -C dist "TonBau-${SLUG}-v${VERSION}"
 
       - name: Archive (Windows)
         if: runner.os == 'Windows'
@@ -315,13 +315,13 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           SLUG: ${{ matrix.slug }}
         run: |
-          $name = "Timbre-$env:SLUG-v$env:VERSION"
+          $name = "TonBau-$env:SLUG-v$env:VERSION"
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip" -Force
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Timbre-${{ matrix.slug }}
+          name: TonBau-${{ matrix.slug }}
           path: |
             dist/*.zip
             dist/*.tar.gz
@@ -350,7 +350,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: Timbre-macOS-universal
+          name: TonBau-macOS-universal
           path: got
       - name: Install and validate
         env:
@@ -359,12 +359,12 @@ jobs:
           set -euo pipefail
           uname -m
           ditto -x -k got/*.zip .
-          Timbre-macOS-universal-v*/install.sh
-          codesign --verify --strict --verbose=2 "$HOME/Library/Audio/Plug-Ins/Components/Timbre.component"
+          TonBau-macOS-universal-v*/install.sh
+          codesign --verify --strict --verbose=2 "$HOME/Library/Audio/Plug-Ins/Components/TonBau.component"
           curl -fsSL -o pv.zip "$PLUGINVAL/pluginval_macOS.zip"
           unzip -oq pv.zip
-          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --skip-gui-tests --validate-in-process --timeout-ms 300000 --validate "$HOME/Library/Audio/Plug-Ins/VST3/Timbre.vst3"
-          auval -strict -v aufx Tmbr JdSn
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --skip-gui-tests --validate-in-process --timeout-ms 300000 --validate "$HOME/Library/Audio/Plug-Ins/VST3/TonBau.vst3"
+          auval -strict -v aufx TnBu JdSn
 
   release:
     needs: [version, build, intel]
@@ -385,16 +385,16 @@ jobs:
           tag_name: v${{ needs.version.outputs.version }}
           # The commit that was built, should the tag not exist yet.
           target_commitish: ${{ github.sha }}
-          name: Timbre v${{ needs.version.outputs.version }}
+          name: TonBau v${{ needs.version.outputs.version }}
           draft: false
           make_latest: "true"
           generate_release_notes: true
           body: |
             | System | File | Inside |
             |---|---|---|
-            | macOS (Apple Silicon and Intel) | `Timbre-macOS-universal-v${{ needs.version.outputs.version }}.zip` | Audio Unit, VST3, CLAP, standalone, `install.sh` |
-            | Windows (x86_64) | `Timbre-Windows-x86_64-v${{ needs.version.outputs.version }}.zip` | VST3, CLAP, standalone |
-            | Linux (x86_64) | `Timbre-Linux-x86_64-v${{ needs.version.outputs.version }}.tar.gz` | VST3, CLAP, standalone |
+            | macOS (Apple Silicon and Intel) | `TonBau-macOS-universal-v${{ needs.version.outputs.version }}.zip` | Audio Unit, VST3, CLAP, standalone, `install.sh` |
+            | Windows (x86_64) | `TonBau-Windows-x86_64-v${{ needs.version.outputs.version }}.zip` | VST3, CLAP, standalone |
+            | Linux (x86_64) | `TonBau-Linux-x86_64-v${{ needs.version.outputs.version }}.tar.gz` | VST3, CLAP, standalone |
 
             Where to put them, and how to play them: [the manual](https://github.com/${{ github.repository }}/blob/v${{ needs.version.outputs.version }}/docs/MANUAL.md#installing). The macOS files are signed ad hoc, not notarised.
           files: |

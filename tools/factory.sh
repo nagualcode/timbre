@@ -3,21 +3,21 @@
 # (Versilian Studios) have given to the public domain (CC0):
 #   git clone https://github.com/sgossner/VSCO-2-CE
 #   tools/factory.sh path/to/VSCO-2-CE
-# Writes factory/*.timbre and src/factory_files.rs. No recording ends up in
+# Writes factory/*.tonbau and src/factory_files.rs. No recording ends up in
 # here: a sound is some five thousand numbers.
 set -eu
 V="$(cd "${1:?where is VSCO-2-CE?}" && pwd)"
 cd "$(dirname "$0")/.."
-cargo build --release --no-default-features --bin timbre-render
-R=target/release/timbre-render
-rm -f factory/*.timbre
+cargo build --release --no-default-features --bin tonbau-render
+R=target/release/tonbau-render
+rm -f factory/*.tonbau
 n=0
 learn() {
   local name="$1"; shift
   n=$((n + 1))
-  local out; out="factory/$name.timbre"
+  local out; out="factory/$name.tonbau"
   $R learn "$out" first=4 "$@"
-  LIST="${LIST:-}$(printf '\n    include_bytes!("../factory/%s.timbre"),' "$name")"
+  LIST="${LIST:-}$(printf '\n    include_bytes!("../factory/%s.tonbau"),' "$name")"
 }
 S="$V/Strings"; W="$V/Woodwinds"; B="$V/Brass"; P="$V/Percussion"
 learn "Violin" "$S/Solo Violin/Arco Vib/"*.wav

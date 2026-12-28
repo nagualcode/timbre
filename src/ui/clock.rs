@@ -11,7 +11,7 @@
 //! (Controls moved by the host and everything the mouse does reach the
 //! window without this.)
 
-use crate::params::{TimbreParams, UiShared, load_f32};
+use crate::params::{TonBauParams, UiShared, load_f32};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::JoinHandle;
@@ -41,13 +41,13 @@ pub struct Clock {
 
 impl Clock {
     /// A frame has just been laid out. The first one starts the thread.
-    pub fn painted(&mut self, egui: &egui::Context, params: &Arc<TimbreParams>, moves: bool) {
+    pub fn painted(&mut self, egui: &egui::Context, params: &Arc<TonBauParams>, moves: bool) {
         self.shared.moves.store(moves, Ordering::Relaxed);
         self.shared.frames.fetch_add(1, Ordering::Relaxed);
         if self.thread.as_ref().is_none_or(JoinHandle::is_finished) {
             self.stop();
             let (shared, params, window) = (self.shared.clone(), params.clone(), egui.clone());
-            self.thread = std::thread::Builder::new().name("timbre-editor".into()).spawn(move || run(&shared, &params, &window)).ok();
+            self.thread = std::thread::Builder::new().name("tonbau-editor".into()).spawn(move || run(&shared, &params, &window)).ok();
         }
         if self.thread.is_none() {
             // No thread to be had: the wasteful way.
@@ -72,7 +72,7 @@ impl Drop for Clock {
     }
 }
 
-fn run(shared: &Shared, params: &TimbreParams, window: &egui::Context) {
+fn run(shared: &Shared, params: &TonBauParams, window: &egui::Context) {
     let mut seen = news(params);
     let mut frames = 0;
     let (mut alive, mut asked) = (Instant::now(), Instant::now());
@@ -101,7 +101,7 @@ pub fn sounds(ui: &UiShared) -> bool {
 }
 
 /// What a picture without movement shows, in one number.
-fn news(params: &TimbreParams) -> u64 {
+fn news(params: &TonBauParams) -> u64 {
     let p = &params.pupil;
     u64::from(sounds(&params.ui)) | u64::from(p.news()) << 1 | u64::from((p.progress() * 200.0) as u32) << 40
 }
@@ -112,7 +112,7 @@ mod tests {
     use crate::params::store_f32;
 
     /// Paints whenever asked to; returns how many times that was in `ms`.
-    fn painted(window: &egui::Context, clock: &mut Clock, params: &Arc<TimbreParams>, ms: u64) -> usize {
+    fn painted(window: &egui::Context, clock: &mut Clock, params: &Arc<TonBauParams>, ms: u64) -> usize {
         let end = Instant::now() + Duration::from_millis(ms);
         let mut n = 0;
         while Instant::now() < end {
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn a_still_window_is_left_alone() {
-        let params = Arc::new(TimbreParams::new());
+        let params = Arc::new(TonBauParams::new());
         let window = egui::Context::default();
         let mut clock = Clock::default();
         // It opens, and settles.

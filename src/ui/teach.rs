@@ -3,7 +3,7 @@
 use super::paint::*;
 use super::{Ctx, Memo};
 use crate::learn::teacher::Stage;
-use crate::params::{SOURCES, TimbreParamsParamId as P, load_f32};
+use crate::params::load_f32;
 use egui::{Align2, Color32, CursorIcon, Painter, Pos2, Rect, Sense, Ui, pos2, vec2};
 use std::f32::consts::{PI, TAU};
 
@@ -24,13 +24,10 @@ pub struct Say {
 
 pub fn sentence(ctx: &Ctx, memo: &Memo) -> Say {
     let p = ctx.params();
-    let side = p.source.value() == 1;
     if let Some(t) = p.pupil.trouble() {
         return Say { big: None, text: t, wrong: true };
     }
     let s = match p.pupil.stage() {
-        Stage::Waiting if side && memo.peak[1] == 0.0 => "Nothing on the sidechain yet. Send me the track that I am to learn.",
-        Stage::Waiting if !side && memo.peak[0] == 0.0 && memo.peak[1] > 0.02 => "All is quiet here, but not on the sidechain. Listen there?",
         Stage::Waiting => "I am listening. Play me the sound.",
         Stage::Listening if p.pupil.progress() < 0.55 => "Go on. Other notes, some soft, some loud.",
         Stage::Listening => "I nearly have it.",
@@ -65,12 +62,13 @@ pub fn teach(ui: &mut Ui, k: Look, r: Rect, lying: bool, ctx: &Ctx, memo: &mut M
         let split = lerp(x, inner.right(), 0.50).min(inner.right() - (178.0 * k.s).min(0.62 * (inner.right() - x)));
         (pos2(inner.left() + rad, inner.center().y), rad, Rect::from_min_max(pos2(x, inner.top()), pos2(split - 0.5 * pad, inner.bottom())), Rect::from_min_max(pos2(split + 0.5 * pad, inner.top()), inner.max))
     } else {
-        let low = (92.0 * k.s).min(0.36 * inner.height());
+        let button = (46.0 * k.s).min(0.22 * inner.height());
+        let low = button + 9.0 * k.s;
         let say = (46.0 * k.s).min(0.18 * inner.height()).max(34.0);
         let top = inner.height() - low - say;
         let rad = (0.46 * top).min(0.42 * inner.width());
         let y = inner.top() + 0.5 * top;
-        (pos2(inner.center().x, y), rad, Rect::from_min_max(pos2(inner.left(), inner.top() + top), pos2(inner.right(), inner.top() + top + say)), Rect::from_min_max(pos2(inner.left(), inner.bottom() - low), inner.max))
+        (pos2(inner.center().x, y), rad, Rect::from_min_max(pos2(inner.left(), inner.top() + top), pos2(inner.right(), inner.top() + top + say)), Rect::from_min_max(pos2(inner.left(), inner.bottom() - button), inner.max))
     };
     learn(ui, k, disc_at, rad, ctx, memo);
 
@@ -139,7 +137,7 @@ fn learn(ui: &mut Ui, k: Look, c: Pos2, r: f32, ctx: &Ctx, memo: &Memo) {
     arc(pt, c, r - 0.5 * w, w, p.progress(), col);
     // How loud is what it hears? The disc breathes with it, and with nothing
     // else.
-    let peak = memo.peak[usize::from(ctx.params().source.value() == 1)];
+    let peak = memo.peak[0];
     let level = if ears { ((20.0 * peak.max(1e-4).log10() + 54.0) / 54.0).clamp(0.0, 1.0) } else { 0.62 };
     disc(pt, c, (r - 2.0 * w) * (0.30 + 0.66 * level), mix(t.card, col, if hot { 0.34 } else { 0.22 }));
     let heard = p.heard();
@@ -173,41 +171,8 @@ fn name(ctx: &Ctx) -> String {
 
 fn file(ui: &mut Ui, k: Look, r: Rect, ctx: &Ctx, memo: &mut Memo) {
     let t = k.t;
-    let gap = 7.0 * k.s;
-    let h = ((r.height() - gap) * 0.5).min(44.0 * k.s);
-    let y = r.center().y;
-    // Where LEARN listens.
-    let from = Rect::from_min_max(pos2(r.left(), y - 0.5 * gap - h), pos2(r.right(), y - 0.5 * gap));
-    slab(ui.painter(), from, 0.5 * h, mix(t.card, t.ink, 0.08));
-    let now = usize::from(ctx.params().source.value() == 1);
-    for (i, word) in SOURCES.iter().enumerate() {
-        let half = Rect::from_min_size(pos2(from.left() + 0.5 * i as f32 * from.width(), from.top()), vec2(0.5 * from.width(), h));
-        let resp = ui.interact(half, ui.id().with(("from", i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-        if resp.clicked() {
-            ctx.automate(P::Source, i as f64);
-        }
-        let pt = ui.painter();
-        if i == now {
-            slab(pt, half.shrink(2.5), 0.5 * h, t.page);
-        }
-        // A light, if there is something to hear.
-        let lit = memo.peak[i] > 0.004;
-        let mut word = word.to_lowercase();
-        if width_of(pt, &word, FontOf(LEAST).text(k)) > half.width() - 25.0 {
-            // As one says in a hurry.
-            word = if i == 0 { "in" } else { "side" }.into();
-        }
-        let font = fit(pt, &word, if i == now { k.bold(14.5) } else { k.text(14.5) }, half.width() - 26.0);
-        let w = text(pt, k, half.center() + vec2(5.0 * k.s, 0.0), Align2::CENTER_CENTER, &word, font, if i == now { t.ink } else { t.dim }, half.width() - 24.0);
-        let c = pos2(w.left() - 8.0 * k.s, half.center().y);
-        if lit {
-            disc(pt, c, 3.2 * k.s, t.live);
-        } else {
-            ring(pt, c, 2.8 * k.s, 1.0, t.dim);
-        }
-    }
-    // A file.
-    let b = Rect::from_min_max(pos2(r.left(), y + 0.5 * gap), pos2(r.right(), y + 0.5 * gap + h));
+    let b = Rect::from_center_size(r.center(), vec2(r.width(), r.height().min(46.0 * k.s)));
+    let h = b.height();
     let resp = ui.interact(b, ui.id().with("file"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
     if resp.clicked() {
         memo.ask.open(ui.ctx());

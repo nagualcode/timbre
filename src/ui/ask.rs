@@ -48,7 +48,7 @@ impl Ask {
             s.open.store(false, Ordering::Release);
             w.request_repaint();
         };
-        if std::thread::Builder::new().name("timbre-ask".into()).spawn(work).is_err() {
+        if std::thread::Builder::new().name("tonbau-ask".into()).spawn(work).is_err() {
             self.shared.open.store(false, Ordering::Release);
         }
     }

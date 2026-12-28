@@ -10,15 +10,10 @@ use truce::prelude::*;
 
 /// Settings of the octave switch.
 pub const OCTAVES: [&str; 6] = ["Auto", "−2", "−1", "0", "+1", "+2"];
-pub const SOURCES: [&str; 2] = ["Input", "Sidechain"];
 pub const PACES: [&str; 2] = ["Live", "Studio"];
 
 #[derive(Params)]
-pub struct TimbreParams {
-    /// Where LEARN listens.
-    #[param(name = "Learn From", group = "Learn", range = "discrete(0, 1)", default = 0, format = "fmt_source")]
-    pub source: IntParam,
-
+pub struct TonBauParams {
     #[param(name = "Octave", group = "Player", range = "discrete(0, 5)", default = 0, format = "fmt_octave")]
     pub octave: IntParam,
     #[param(name = "Snap", group = "Player", range = "linear(0, 1)", default = 0.0, format = "fmt_part")]
@@ -69,10 +64,7 @@ fn one_of(names: &[&str], v: f64) -> String {
     names[(v.round().max(0.0) as usize).min(names.len() - 1)].to_owned()
 }
 
-impl TimbreParams {
-    pub fn fmt_source(&self, v: f64) -> String {
-        one_of(&SOURCES, v)
-    }
+impl TonBauParams {
     pub fn fmt_octave(&self, v: f64) -> String {
         one_of(&OCTAVES, v)
     }
@@ -122,7 +114,7 @@ impl TimbreParams {
             mix: self.mix.value(),
             gain: amp(self.volume.value()),
             // Whoever teaches wants to hear himself, not his pupil.
-            open: self.pupil.taught() && self.source.value() == 0,
+            open: self.pupil.taught(),
         }
     }
 }
@@ -135,14 +127,14 @@ pub struct UiShared {
     pub loud: AtomicU32,
     pub shift: AtomicU32,
     pub sound: [AtomicU32; OUT],
-    /// Peaks: main input, sidechain, output.
-    pub peak: [AtomicU32; 3],
+    /// Peaks: input, output.
+    pub peak: [AtomicU32; 2],
 }
 
 impl Default for UiShared {
     fn default() -> Self {
         let n = |v: f32| AtomicU32::new(v.to_bits());
-        Self { oct: n(8.0), voiced: n(0.0), force: n(0.0), loud: n(-90.0), shift: n(0.0), sound: std::array::from_fn(|_| n(-120.0)), peak: [n(0.0), n(0.0), n(0.0)] }
+        Self { oct: n(8.0), voiced: n(0.0), force: n(0.0), loud: n(-90.0), shift: n(0.0), sound: std::array::from_fn(|_| n(-120.0)), peak: [n(0.0), n(0.0)] }
     }
 }
 

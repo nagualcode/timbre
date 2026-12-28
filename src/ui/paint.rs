@@ -12,10 +12,10 @@ use std::f32::consts::{PI, TAU};
 use std::sync::Arc;
 
 /// Subsets of one open typeface in two weights
-/// (assets/timbre-lettering-OFL.txt).
-const TEXT: &[u8] = include_bytes!("../../assets/timbre-text.ttf");
-const BOLD: &[u8] = include_bytes!("../../assets/timbre-bold.ttf");
-const FACES: [(&str, &[u8]); 2] = [("timbre-text", TEXT), ("timbre-bold", BOLD)];
+/// (assets/tonbau-lettering-OFL.txt).
+const TEXT: &[u8] = include_bytes!("../../assets/tonbau-text.ttf");
+const BOLD: &[u8] = include_bytes!("../../assets/tonbau-bold.ttf");
+const FACES: [(&str, &[u8]); 2] = [("tonbau-text", TEXT), ("tonbau-bold", BOLD)];
 
 const fn rgb(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
@@ -38,33 +38,11 @@ pub struct Theme {
     pub alarm: Color32,
 }
 
-pub const DAY: Theme = Theme {
-    page: rgb(0xF6F0E1),
-    card: rgb(0xEAE2CF),
-    high: rgb(0xDDD3BC),
-    ink: rgb(0x1B1A18),
-    dim: rgb(0x5B564C),
-    line: rgb(0xC9BFA8),
-    main: rgb(0x23408E),
-    soft: rgb(0xD3D6DC),
-    live: rgb(0xD2341F),
-    on_live: rgb(0xFFF8EA),
-    alarm: rgb(0xAE2413),
-};
+pub const DAY: Theme =
+    Theme { page: rgb(0xF6F0E1), card: rgb(0xEAE2CF), high: rgb(0xDDD3BC), ink: rgb(0x1B1A18), dim: rgb(0x5B564C), line: rgb(0xC9BFA8), main: rgb(0x23408E), soft: rgb(0xD3D6DC), live: rgb(0xD2341F), on_live: rgb(0xFFF8EA), alarm: rgb(0xAE2413) };
 
-pub const NIGHT: Theme = Theme {
-    page: rgb(0x16171B),
-    card: rgb(0x222329),
-    high: rgb(0x32343C),
-    ink: rgb(0xF3ECDC),
-    dim: rgb(0xB6AF9F),
-    line: rgb(0x44464F),
-    main: rgb(0x9DB2F5),
-    soft: rgb(0x2C3247),
-    live: rgb(0xFF5A45),
-    on_live: rgb(0x240400),
-    alarm: rgb(0xFF8573),
-};
+pub const NIGHT: Theme =
+    Theme { page: rgb(0x16171B), card: rgb(0x222329), high: rgb(0x32343C), ink: rgb(0xF3ECDC), dim: rgb(0xB6AF9F), line: rgb(0x44464F), main: rgb(0x9DB2F5), soft: rgb(0x2C3247), live: rgb(0xFF5A45), on_live: rgb(0x240400), alarm: rgb(0xFF8573) };
 
 /// On every ground: cream.
 pub const CREAM: Color32 = rgb(0xFFF6E3);
@@ -145,7 +123,7 @@ pub fn load_letters(ctx: &egui::Context) -> bool {
     if ctx.fonts(|f| f.definitions().families.contains_key(&family)) {
         return true;
     }
-    let id = egui::Id::new("timbre-font");
+    let id = egui::Id::new("tonbau-font");
     if !ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
         let mut defs = ctx.fonts(|f| f.definitions().clone());
         for (name, data) in FACES {
@@ -231,8 +209,6 @@ pub fn slab(pt: &Painter, r: Rect, round: f32, col: Color32) {
     pt.rect_filled(r, CornerRadius::same(round.min(0.5 * r.height().min(r.width())).clamp(0.0, 255.0).round() as u8), col);
 }
 
-
-
 /// Anything without a dent.
 pub fn poly(pt: &Painter, p: Vec<Pos2>, col: Color32) {
     pt.add(Shape::convex_polygon(p, col, Stroke::NONE));
@@ -256,9 +232,6 @@ pub fn slice(pt: &Painter, c: Pos2, r: f32, from: f32, span: f32, col: Color32) 
     poly(pt, p, col);
 }
 
-
-
-
 pub fn line(pt: &Painter, p: Vec<Pos2>, w: f32, col: Color32) {
     pt.add(Shape::line(p, Stroke::new(w, col)));
 }
@@ -266,8 +239,6 @@ pub fn line(pt: &Painter, p: Vec<Pos2>, w: f32, col: Color32) {
 pub fn ring(pt: &Painter, c: Pos2, r: f32, w: f32, col: Color32) {
     pt.circle_stroke(c, r, Stroke::new(w, col));
 }
-
-
 
 pub fn chevron(pt: &Painter, c: Pos2, dir: f32, r: f32, w: f32, col: Color32) {
     line(pt, vec![c + vec2(-0.4 * dir * r, -0.8 * r), c + vec2(0.4 * dir * r, 0.0), c + vec2(-0.4 * dir * r, 0.8 * r)], w, col);

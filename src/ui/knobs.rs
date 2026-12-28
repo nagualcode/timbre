@@ -5,7 +5,7 @@
 use super::Ctx;
 use super::paint::*;
 use super::plan::{CELL_H, CELLS, Plan};
-use crate::params::TimbreParamsParamId as P;
+use crate::params::TonBauParamsParamId as P;
 use egui::{Align2, Color32, CursorIcon, Id, Painter, Pos2, Rect, Sense, Ui, pos2, vec2};
 use std::f32::consts::{PI, TAU};
 use truce::prelude::*;
@@ -61,7 +61,6 @@ pub fn about(id: P) -> &'static str {
         P::Mix => "you, and it",
         P::Volume => "how loud it leaves",
         P::Pace => "live: 11 ms. studio: 27 ms, with cleaner beginnings",
-        _ => "",
     }
 }
 
@@ -294,6 +293,5 @@ fn figure(pt: &Painter, id: P, c: Pos2, r: f32, u: f32, col: Color32, bed: Color
             disc(pt, c - vec2(d, 0.0), 0.26 * r, pale);
             disc(pt, c + vec2(d, 0.0), 0.26 * r, col);
         }
-        _ => {}
     }
 }

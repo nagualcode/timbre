@@ -51,7 +51,13 @@ pub fn stage(ui: &mut Ui, k: Look, r: Rect, ctx: &Ctx, memo: &mut Memo) -> bool 
     for c in 0..PITCHES {
         for f in 0..FORCES {
             let at = place(c as f32, f as f32);
-            let cover = if empty { 0.0 } else if m.kind == Kind::Colour { 0.7 } else { m.cover[c * FORCES + f] };
+            let cover = if empty {
+                0.0
+            } else if m.kind == Kind::Colour {
+                0.7
+            } else {
+                m.cover[c * FORCES + f]
+            };
             if cover < 0.02 {
                 small_star(&mut mesh, at, 1.6 * k.s, 1.0, &[1.0; 6], weak);
                 continue;

@@ -158,7 +158,19 @@ impl Default for Hearing {
                 s * (0.42 + 0.5 * (PI * x / 24.0).cos() + 0.08 * (TAU * x / 24.0).cos())
             })
             .collect();
-        Self { low: Finder::new(0.5 * RATE, 36.0, 1000.0), high: Finder::new(RATE, 850.0, 4300.0), between: Between::new(), curve: Curve::default(), long: [plan(2048, true), plan(4096, true), plan(8192, true)], fft: [plan(1024, false), plan(2048, false), plan(4096, false)], scratch: vec![Complex32::default(); 4096], far: vec![Complex32::default(); 8192], half, loudest: -90.0, blocks: 0 }
+        Self {
+            low: Finder::new(0.5 * RATE, 36.0, 1000.0),
+            high: Finder::new(RATE, 850.0, 4300.0),
+            between: Between::new(),
+            curve: Curve::default(),
+            long: [plan(2048, true), plan(4096, true), plan(8192, true)],
+            fft: [plan(1024, false), plan(2048, false), plan(4096, false)],
+            scratch: vec![Complex32::default(); 4096],
+            far: vec![Complex32::default(); 8192],
+            half,
+            loudest: -90.0,
+            blocks: 0,
+        }
     }
 }
 

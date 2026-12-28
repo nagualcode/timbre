@@ -6,7 +6,7 @@ use crate::dsp::quick::Rng;
 use crate::learn::hear::{Hearing, Lesson, RATE};
 use crate::learn::teacher::Stage;
 use crate::learn::teacher::tests::reed;
-use crate::params::TimbreParamsParamId as P;
+use crate::params::TonBauParamsParamId as P;
 use std::time::{Duration, Instant};
 use truce_core::events::TransportInfo;
 use truce_test::*;
@@ -23,24 +23,24 @@ fn db(x: &[f32]) -> f32 {
 }
 
 struct Rig {
-    params: Arc<TimbreParams>,
-    state: TimbreState,
+    params: Arc<TonBauParams>,
+    state: TonBauState,
     fs: f64,
     out_events: EventList,
 }
 
 impl Rig {
     fn new(fs: f64) -> Self {
-        let params = Arc::new(TimbreParams::new());
+        let params = Arc::new(TonBauParams::new());
         params.set_sample_rate(fs);
         params.snap_smoothers();
-        let mut r = Self { params, state: TimbreState::default(), fs, out_events: EventList::with_capacity(16) };
+        let mut r = Self { params, state: TonBauState::default(), fs, out_events: EventList::with_capacity(16) };
         r.reset();
         r
     }
 
     fn reset(&mut self) {
-        Timbre::reset(&mut self.state, &self.params, &AudioConfig::new(self.fs, 2048));
+        TonBau::reset(&mut self.state, &self.params, &AudioConfig::new(self.fs, 2048));
     }
 
     fn set(&self, p: P, plain: f64) {
@@ -48,7 +48,7 @@ impl Rig {
     }
 
     fn latency(&self) -> usize {
-        Timbre::latency(&self.state) as usize
+        TonBau::latency(&self.state) as usize
     }
 
     fn block<'a>(&mut self, ins: &'a [&'a [f32]], out: &'a mut [&'a mut [f32]]) {
@@ -56,17 +56,15 @@ impl Rig {
         let mut buffer = AudioBuffer::from_slices_checked(ins, out, n);
         let transport = TransportInfo::default();
         let mut cx = ProcessContext::new(&transport, self.fs, n, &mut self.out_events);
-        Timbre::process(&mut self.state, &self.params, &mut buffer, &EventList::with_capacity(1), &mut cx);
+        TonBau::process(&mut self.state, &self.params, &mut buffer, &EventList::with_capacity(1), &mut cx);
     }
 
-    /// Two channels in, two on the side, two out; in blocks of `n`.
-    fn run(&mut self, main: &[f32], side: &[f32], n: usize) -> [Vec<f32>; 2] {
+    /// Two channels in, two out; in blocks of `n`.
+    fn run(&mut self, main: &[f32], n: usize) -> [Vec<f32>; 2] {
         let mut out = [vec![7.0; main.len()], vec![7.0; main.len()]];
         let [a, b] = &mut out;
-        let silence = vec![0.0; main.len()];
-        let side = if side.is_empty() { &silence } else { side };
-        for (((l, r), m), s) in a.chunks_mut(n).zip(b.chunks_mut(n)).zip(main.chunks(n)).zip(side.chunks(n)) {
-            self.block(&[m, m, s, s], &mut [l, r]);
+        for ((l, r), m) in a.chunks_mut(n).zip(b.chunks_mut(n)).zip(main.chunks(n)) {
+            self.block(&[m, m], &mut [l, r]);
         }
         out
     }
@@ -89,8 +87,8 @@ fn info_and_buses_are_valid() {
     assert_param_normalized_roundtrip::<Plugin>();
     assert_param_count_matches::<Plugin>();
     assert_no_duplicate_param_ids::<Plugin>();
-    // An Audio Unit cannot have a sidechain in one layout and none in the other.
-    assert!(Timbre::bus_layouts().iter().all(|l| l.sidechain_input_indices().count() == 1));
+    // It learns from what goes through it, and from nowhere else.
+    assert!(TonBau::bus_layouts().iter().all(|l| l.sidechain_input_indices().count() == 0));
 }
 
 #[test]
@@ -104,12 +102,12 @@ fn state_round_trips_and_survives_garbage() {
 fn untouched_it_is_silent() {
     let mut r = Rig::new(FS);
     let x = vec![0.0; 96_000];
-    let [l, _] = r.run(&x, &[], 256);
+    let [l, _] = r.run(&x, 256);
     assert!(l.iter().all(|v| *v == 0.0));
     // Nor does it answer to the hum of a room.
     let mut dice = Rng::new(4);
     let x: Vec<f32> = (0..96_000).map(|_| 2e-4 * dice.bell()).collect();
-    assert!(db(&r.run(&x, &[], 256)[0]) < -85.0);
+    assert!(db(&r.run(&x, 256)[0]) < -85.0);
 }
 
 /// The promise: my notes, my loudness, its sound, and on time.
@@ -123,7 +121,7 @@ fn it_plays_what_is_sung() {
         r.reset();
         let x = sung(fs, 2.4);
         let late = r.latency();
-        let [l, right] = r.run(&[x.clone(), vec![0.0; late]].concat(), &[], 333);
+        let [l, right] = r.run(&[x.clone(), vec![0.0; late]].concat(), 333);
         let y: Vec<f32> = l[late..].iter().zip(&right[late..]).map(|(a, b)| 0.5 * (a + b)).collect();
         let (x, y) = (file::resample(&x, fs as f32, RATE), file::resample(&y, fs as f32, RATE));
         let (a, b) = (heard(&x), heard(&y));
@@ -161,7 +159,7 @@ fn snap_puts_notes_right() {
         r.set(P::Octave, 3.0);
         r.set(P::Snap, snap);
         r.set(P::Life, 0.0);
-        let [y, _] = r.run(&x, &[], 256);
+        let [y, _] = r.run(&x, 256);
         let l = heard(&y[30_000..]);
         let cents: Vec<f32> = l.frames.iter().map(|f| 1200.0 * (f.oct - 220f32.log2())).collect();
         let mean = cents.iter().sum::<f32>() / cents.len() as f32;
@@ -179,7 +177,7 @@ fn dry_is_dry() {
         r.set(P::Mix, 0.0);
         let x = sung(fs, 1.0);
         let late = r.latency();
-        let [l, _] = r.run(&[x.clone(), vec![0.0; late]].concat(), &[], 512);
+        let [l, _] = r.run(&[x.clone(), vec![0.0; late]].concat(), 512);
         let worst = l[late..].iter().zip(&x).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
         assert!(worst < 1e-6, "{fs}: {worst}");
     }
@@ -189,9 +187,9 @@ fn dry_is_dry() {
 #[test]
 fn blocks_of_any_size_give_the_same() {
     let x = sung(FS, 1.2);
-    let whole = Rig::new(FS).run(&x, &[], 512);
+    let whole = Rig::new(FS).run(&x, 512);
     for n in [1, 32, 77, 1024, 2048] {
-        let got = Rig::new(FS).run(&x, &[], n);
+        let got = Rig::new(FS).run(&x, n);
         let worst = got[0].iter().zip(&whole[0]).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
         assert!(worst < 1e-5, "{n}: {worst}");
     }
@@ -207,7 +205,7 @@ fn it_learns_from_the_input_and_plays_it_at_once() {
     let late = r.latency();
     let mut last = vec![];
     for (i, c) in lesson.chunks(4096).enumerate() {
-        let [l, _] = r.run(c, &[], 512);
+        let [l, _] = r.run(c, 512);
         std::thread::sleep(Duration::from_millis(4));
         if i == 20 {
             // Whoever teaches hears himself.
@@ -228,39 +226,13 @@ fn it_learns_from_the_input_and_plays_it_at_once() {
     assert!(!Arc::ptr_eq(&before, &r.params.pupil.now()));
     // Sung into, it has the harmonics of the reed: every other one.
     let x = sung(FS, 2.4);
-    let [y, _] = r.run(&x, &[], 512);
+    let [y, _] = r.run(&x, 512);
     let l = heard(&y[10_000..]);
     let mean = |k: usize| l.frames.iter().map(|f| f.harm[k - 1]).sum::<f32>() / l.frames.len() as f32;
     assert!(mean(3) - mean(2) > 15.0 && mean(5) - mean(4) > 10.0, "{} {} {} {}", mean(2), mean(3), mean(4), mean(5));
 }
 
-/// From another track, while somebody sings.
-#[test]
-fn it_learns_from_the_sidechain() {
-    let mut r = Rig::new(FS);
-    r.set(P::Source, 1.0);
-    r.params.pupil.listen("reed");
-    let lesson = reed(FS as f32, 5.0);
-    let song = sung(FS, 5.0);
-    let mut out = vec![];
-    for (c, s) in song.chunks(4096).zip(lesson.chunks(4096)) {
-        out.extend(r.run(c, s, 512)[0].iter().copied());
-        std::thread::sleep(Duration::from_millis(4));
-    }
-    // It goes on playing meanwhile, and not the lesson.
-    assert!(db(&out[20_000..]) > -40.0);
-    r.params.pupil.enough();
-    while r.params.pupil.stage().busy() {
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let m = r.params.pupil.now();
-    assert_eq!((r.params.pupil.learned(), m.name.as_str()), (1, "reed"));
-    let mut y = [0.0; crate::model::OUT];
-    m.look(8.0, 0.6, &[0.0; 3], 1.0, &mut y);
-    assert!(y[2] + m.body_at(8.0 + 3f32.log2()) > y[1] + m.body_at(9.0) + 20.0, "that was the singer");
-}
-
-/// A host may have only two channels for us, or one.
+/// A host may have only one channel for us.
 #[test]
 fn narrow_hosts_are_welcome() {
     let x = sung(FS, 1.0);
@@ -276,12 +248,6 @@ fn narrow_hosts_are_welcome() {
         r.block(&[i, i], &mut [o, p]);
     }
     assert!(db(&a[20_000..]) > -40.0 && db(&b[20_000..]) > -40.0);
-    // With LEARN on the sidechain, and no sidechain: nothing happens, but
-    // nothing breaks either.
-    r.set(P::Source, 1.0);
-    r.params.pupil.listen("x");
-    r.block(&[&x[..256], &x[..256]], &mut [&mut a[..256], &mut b[..256]]);
-    r.params.pupil.cancel();
 }
 
 #[test]
@@ -291,7 +257,7 @@ fn a_bad_sample_from_the_host_does_not_silence_the_plugin() {
     for (i, bad) in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 1e30, -1e30].into_iter().enumerate() {
         x[30_000 + 700 * i] = bad;
     }
-    let [l, right] = r.run(&x, &[], 256);
+    let [l, right] = r.run(&x, 256);
     assert!(l.iter().chain(&right).all(|v| v.is_finite() && v.abs() < 8.5));
     assert!(db(&l[70_000..]) > -40.0, "{} dB", db(&l[70_000..]));
 }
@@ -311,14 +277,14 @@ fn extreme_settings_stay_finite_and_bounded() {
         }
         r.set(P::Volume, 0.0);
         r.params.pupil.put(sounds[i % sounds.len()].clone());
-        let [l, right] = r.run(&x, &[], 480);
+        let [l, right] = r.run(&x, 480);
         let top = l.iter().chain(&right).fold(0.0f32, |m, v| m.max(if v.is_finite() { v.abs() } else { 99.0 }));
         assert!(top < 6.0, "{i}: {top}");
     }
 }
 
 fn r_ids() -> Vec<u32> {
-    TimbreParams::new().param_infos().iter().map(|i| i.id).collect()
+    TonBauParams::new().param_infos().iter().map(|i| i.id).collect()
 }
 
 #[test]
@@ -327,7 +293,7 @@ fn every_factory_sound_sounds() {
     for m in library::factory() {
         let mut r = Rig::new(FS);
         r.params.pupil.put(m.clone());
-        let [l, _] = r.run(&x, &[], 256);
+        let [l, _] = r.run(&x, 256);
         let d = db(&l[24_000..]) - db(&x[24_000..]);
         assert!(d.abs() < 8.0, "{}: {d} dB louder than the singer", m.name);
     }
@@ -344,7 +310,7 @@ fn turning_makes_no_noise() {
         r.set(P::Life, 0.0);
         r.set(P::Air, -24.0);
         r.params.pupil.put(library::factory()[3].clone());
-        edge(&r.run(&x, &[], 64)[0][24_000..])
+        edge(&r.run(&x, 64)[0][24_000..])
     };
     for (p, from, to) in [(P::Mix, 0.4, 1.0), (P::Volume, -20.0, 0.0), (P::Force, -1.0, 1.0), (P::Tone, -3.0, 1.0), (P::Size, -5.0, 5.0), (P::Snap, 0.0, 1.0)] {
         let mut r = Rig::new(FS);
@@ -355,7 +321,7 @@ fn turning_makes_no_noise() {
         for (i, c) in x.chunks(64).enumerate() {
             let u = (0.5 + 0.5 * (i as f64 * 0.02).sin()).clamp(0.0, 1.0);
             r.set(p, from + (to - from) * u);
-            y.extend(r.run(c, &[], 64)[0].iter().copied());
+            y.extend(r.run(c, 64)[0].iter().copied());
         }
         let e = edge(&y[24_000..]);
         assert!(e < 3.0 * still + 0.02, "{p:?}: {e} against {still}");
@@ -390,7 +356,7 @@ fn process_is_allocation_free() {
         assert_realtime_clean(|| {
             let _rt = truce_core::rt::RtSection::enter();
             let mut cx = ProcessContext::new(&transport, fs, 256, ev);
-            Timbre::process(state, params, &mut buffer, &events, &mut cx);
+            TonBau::process(state, params, &mut buffer, &events, &mut cx);
         });
     }
 }
@@ -415,7 +381,7 @@ fn a_project_brings_its_sound_back() {
     let mut r = Rig::new(FS);
     truce_core::custom_state::PersistField::persist_read(&r.params.pupil, &mut truce_core::custom_state::StateCursor::new(&b));
     assert_eq!(r.params.pupil.now().name, "Mine");
-    r.run(&[0.0; 512], &[], 512);
+    r.run(&[0.0; 512], 512);
     assert_eq!(r.state.engine.as_ref().unwrap().model().name, "Mine");
     assert_eq!(r.params.pupil.stage(), Stage::Ready);
 }
@@ -428,9 +394,9 @@ fn speed() {
     for (what, x, pace) in [("singing, live", &sing, 0.0), ("singing, studio", &sing, 1.0), ("silence", &vec![0.0; 960_000], 0.0)] {
         let mut r = Rig::new(FS);
         r.set(P::Pace, pace);
-        r.run(&x[..4800], &[], 256);
+        r.run(&x[..4800], 256);
         let t = Instant::now();
-        r.run(x, &[], 256);
+        r.run(x, 256);
         println!("::notice::{what}: {:.0} times real time", 20.0 / t.elapsed().as_secs_f32());
     }
 }
